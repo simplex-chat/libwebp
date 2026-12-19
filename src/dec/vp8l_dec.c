@@ -1053,8 +1053,11 @@ static void ProcessRows(VP8LDecoder* const dec, int row,
       const WebPDecBuffer* const output = dec->output;
       if (WebPIsRGBMode(output->colorspace)) {  // convert to RGBA
         const WebPRGBABuffer* const buf = &output->u.RGBA;
+        const WebPDecParams* const params = (const WebPDecParams*)io->opaque;
         uint8_t* const rgba =
-            buf->rgba + (ptrdiff_t)dec->last_out_row * buf->stride;
+            (params->rows != NULL)
+                ? params->rows
+                : buf->rgba + (ptrdiff_t)dec->last_out_row * buf->stride;
         const int num_rows_out =
 #if !defined(WEBP_REDUCE_SIZE)
             io->use_scaling ? EmitRescaledRowsRGBA(dec, rows_data, in_stride,
@@ -1063,6 +1066,10 @@ static void ProcessRows(VP8LDecoder* const dec, int row,
 #endif  // WEBP_REDUCE_SIZE
                             EmitRows(output->colorspace, rows_data, in_stride,
                                      io->mb_w, io->mb_h, rgba, buf->stride);
+        if (params->sink != NULL && num_rows_out > 0) {
+          params->sink(params->sink_opaque, params->rows, dec->last_out_row,
+                       num_rows_out);
+        }
         // Update 'last_out_row'.
         dec->last_out_row += num_rows_out;
       } else {  // convert to YUVA

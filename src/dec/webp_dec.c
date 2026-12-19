@@ -921,9 +921,6 @@ VP8StatusCode WebPDecodeRows(const uint8_t* WEBP_COUNTED_BY(data_size) data,
     }
     return status;
   }
-  if (config->input.format != 1) {
-    return VP8_STATUS_UNSUPPORTED_FEATURE;
-  }
 
   WebPResetDecParams(&params);
   params.options = &config->options;
