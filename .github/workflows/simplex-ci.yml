@@ -23,11 +23,30 @@ jobs:
       - name: Install build tools and image libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libpng-dev libjpeg-dev libtiff-dev libgif-dev
+          sudo apt-get install -y ninja-build zlib1g-dev libjpeg-dev libtiff-dev libgif-dev
+
+      - name: Restore libpng
+        id: libpng
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/libpng
+          key: libpng-cd952f49f95bb27154ae77dbb103032d95f6e580-${{ matrix.runner }}
+
+      - name: Build libpng
+        if: steps.libpng.outputs.cache-hit != 'true'
+        run: |
+          git init --quiet "$RUNNER_TEMP/libpng-src"
+          git -C "$RUNNER_TEMP/libpng-src" fetch --quiet --depth 1 https://github.com/pnggroup/libpng cd952f49f95bb27154ae77dbb103032d95f6e580
+          git -C "$RUNNER_TEMP/libpng-src" checkout --quiet FETCH_HEAD
+          cmake -S "$RUNNER_TEMP/libpng-src" -B "$RUNNER_TEMP/libpng-build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DPNG_SHARED=OFF -DPNG_TESTS=OFF -DPNG_TOOLS=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/libpng"
+          cmake --build "$RUNNER_TEMP/libpng-build" --target install
 
       - name: Build with the tests
+        env:
+          CFLAGS: -ffp-contract=off
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DWEBP_BUILD_TESTS=ON
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DWEBP_BUILD_TESTS=ON -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/libpng"
           cmake --build build
 
       - name: Test
