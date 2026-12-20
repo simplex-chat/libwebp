@@ -54,6 +54,10 @@ struct WebPDecParams {
   OutputFunc emit;               // output RGB or YUV samples
   OutputAlphaFunc emit_alpha;    // output alpha channel
   OutputRowFunc emit_alpha_row;  // output one line of rescaled alpha values
+
+  uint8_t* rows;
+  WebPRowSink sink;
+  void* sink_opaque;
 };
 
 // Should be called first, before any use of the WebPDecParams object.

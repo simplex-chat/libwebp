@@ -545,6 +545,16 @@ WEBP_EXTERN VP8StatusCode WebPDecode(const uint8_t* WEBP_COUNTED_BY(data_size)
                                      size_t data_size,
                                      WebPDecoderConfig* config);
 
+typedef void (*WebPRowSink)(void* opaque, const uint8_t* rows, int y,
+                            int count);
+
+WEBP_EXTERN VP8StatusCode WebPDecodeRows(const uint8_t* WEBP_COUNTED_BY(
+                                             data_size) data,
+                                         size_t data_size,
+                                         WebPDecoderConfig* config,
+                                         uint8_t* rows, WebPRowSink sink,
+                                         void* opaque);
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif

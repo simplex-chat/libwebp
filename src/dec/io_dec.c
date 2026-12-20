@@ -29,6 +29,12 @@
 
 WEBP_ASSUME_UNSAFE_INDEXABLE_ABI
 
+static uint8_t* RGBARow(const WebPDecParams* const p, int y) {
+  const WebPRGBABuffer* const buf = &p->output->u.RGBA;
+  return (p->rows != NULL) ? p->rows + (ptrdiff_t)(y - p->last_y) * buf->stride
+                           : buf->rgba + (ptrdiff_t)y * buf->stride;
+}
+
 //------------------------------------------------------------------------------
 // Main YUV<->RGB conversion functions
 
@@ -52,7 +58,7 @@ static int EmitYUV(const VP8Io* const io, WebPDecParams* const p) {
 static int EmitSampledRGB(const VP8Io* const io, WebPDecParams* const p) {
   WebPDecBuffer* const output = p->output;
   WebPRGBABuffer* const buf = &output->u.RGBA;
-  uint8_t* const dst = buf->rgba + (ptrdiff_t)io->mb_y * buf->stride;
+  uint8_t* const dst = RGBARow(p, io->mb_y);
   WebPSamplerProcessPlane(io->y, io->y_stride, io->u, io->v, io->uv_stride, dst,
                           buf->stride, io->mb_w, io->mb_h,
                           WebPSamplers[output->colorspace]);
@@ -66,7 +72,7 @@ static int EmitSampledRGB(const VP8Io* const io, WebPDecParams* const p) {
 static int EmitFancyRGB(const VP8Io* const io, WebPDecParams* const p) {
   int num_lines_out = io->mb_h;  // a priori guess
   const WebPRGBABuffer* const buf = &p->output->u.RGBA;
-  uint8_t* dst = buf->rgba + (ptrdiff_t)io->mb_y * buf->stride;
+  uint8_t* dst = RGBARow(p, io->mb_y);
   WebPUpsampleLinePairFunc upsample = WebPUpsamplers[p->output->colorspace];
   const uint8_t* cur_y = io->y;
   const uint8_t* cur_u = io->u;
@@ -190,7 +196,7 @@ static int EmitAlphaRGB(const VP8Io* const io, WebPDecParams* const p,
     const WebPRGBABuffer* const buf = &p->output->u.RGBA;
     int num_rows;
     const int start_y = GetAlphaSourceRow(io, &alpha, &num_rows);
-    uint8_t* const base_rgba = buf->rgba + (ptrdiff_t)start_y * buf->stride;
+    uint8_t* const base_rgba = RGBARow(p, start_y);
     uint8_t* const dst = base_rgba + (alpha_first ? 0 : 3);
     const int has_alpha =
         WebPDispatchAlpha(alpha, io->width, mb_w, num_rows, dst, buf->stride);
@@ -214,7 +220,7 @@ static int EmitAlphaRGBA4444(const VP8Io* const io, WebPDecParams* const p,
     const WebPRGBABuffer* const buf = &p->output->u.RGBA;
     int num_rows;
     const int start_y = GetAlphaSourceRow(io, &alpha, &num_rows);
-    uint8_t* const base_rgba = buf->rgba + (ptrdiff_t)start_y * buf->stride;
+    uint8_t* const base_rgba = RGBARow(p, start_y);
 #if (WEBP_SWAP_16BIT_CSP == 1)
     uint8_t* alpha_dst = base_rgba;
 #else
@@ -391,7 +397,7 @@ static int ExportRGB(WebPDecParams* const p, int y_pos) {
   const WebPYUV444Converter convert =
       WebPYUV444Converters[p->output->colorspace];
   const WebPRGBABuffer* const buf = &p->output->u.RGBA;
-  uint8_t* dst = buf->rgba + (ptrdiff_t)y_pos * buf->stride;
+  uint8_t* dst = RGBARow(p, y_pos);
   int num_lines_out = 0;
   // For RGB rescaling, because of the YUV420, current scan position
   // U/V can be +1/-1 line from the Y one.  Hence the double test.
@@ -438,7 +444,7 @@ static int EmitRescaledRGB(const VP8Io* const io, WebPDecParams* const p) {
 
 static int ExportAlpha(WebPDecParams* const p, int y_pos, int max_lines_out) {
   const WebPRGBABuffer* const buf = &p->output->u.RGBA;
-  uint8_t* const base_rgba = buf->rgba + (ptrdiff_t)y_pos * buf->stride;
+  uint8_t* const base_rgba = RGBARow(p, y_pos);
   const WEBP_CSP_MODE colorspace = p->output->colorspace;
   const int alpha_first = (colorspace == MODE_ARGB || colorspace == MODE_Argb);
   uint8_t* dst = base_rgba + (alpha_first ? 0 : 3);
@@ -465,7 +471,7 @@ static int ExportAlpha(WebPDecParams* const p, int y_pos, int max_lines_out) {
 static int ExportAlphaRGBA4444(WebPDecParams* const p, int y_pos,
                                int max_lines_out) {
   const WebPRGBABuffer* const buf = &p->output->u.RGBA;
-  uint8_t* const base_rgba = buf->rgba + (ptrdiff_t)y_pos * buf->stride;
+  uint8_t* const base_rgba = RGBARow(p, y_pos);
 #if (WEBP_SWAP_16BIT_CSP == 1)
   uint8_t* alpha_dst = base_rgba;
 #else
@@ -690,6 +696,9 @@ WEBP_NODISCARD static int CustomPut(const VP8Io* io) {
   num_lines_out = p->emit(io, p);
   if (p->emit_alpha != NULL) {
     p->emit_alpha(io, p, num_lines_out);
+  }
+  if (p->sink != NULL && num_lines_out > 0) {
+    p->sink(p->sink_opaque, p->rows, p->last_y, num_lines_out);
   }
   p->last_y += num_lines_out;
   return 1;

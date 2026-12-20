@@ -902,6 +902,35 @@ VP8StatusCode WebPDecode(const uint8_t* WEBP_COUNTED_BY(data_size) data,
   return status;
 }
 
+VP8StatusCode WebPDecodeRows(const uint8_t* WEBP_COUNTED_BY(data_size) data,
+                             size_t data_size, WebPDecoderConfig* config,
+                             uint8_t* rows, WebPRowSink sink, void* opaque) {
+  WebPDecParams params;
+  VP8StatusCode status;
+
+  if (config == NULL || rows == NULL || sink == NULL ||
+      config->output.is_external_memory != 1 ||
+      !WebPIsRGBMode(config->output.colorspace) || config->options.flip) {
+    return VP8_STATUS_INVALID_PARAM;
+  }
+
+  status = GetFeatures(data, data_size, &config->input);
+  if (status != VP8_STATUS_OK) {
+    if (status == VP8_STATUS_NOT_ENOUGH_DATA) {
+      return VP8_STATUS_BITSTREAM_ERROR;
+    }
+    return status;
+  }
+
+  WebPResetDecParams(&params);
+  params.options = &config->options;
+  params.output = &config->output;
+  params.rows = rows;
+  params.sink = sink;
+  params.sink_opaque = opaque;
+  return DecodeInto(data, data_size, &params);
+}
+
 //------------------------------------------------------------------------------
 // Cropping and rescaling.
 
