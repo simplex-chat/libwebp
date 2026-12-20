@@ -16,18 +16,33 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-26.04, ubuntu-26.04-arm]
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
     steps:
       - uses: actions/checkout@v4
 
       - name: Install build tools and image libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libpng-dev libjpeg-dev libtiff-dev libgif-dev
+          sudo apt-get install -y ninja-build zlib1g-dev libjpeg-dev libtiff-dev libgif-dev
+
+      - name: Restore libpng
+        id: libpng
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/libpng
+          key: libpng-1.6.59-${{ matrix.runner }}
+
+      - name: Build libpng
+        if: steps.libpng.outputs.cache-hit != 'true'
+        run: |
+          git clone --quiet --depth 1 --branch v1.6.59 https://github.com/pnggroup/libpng "$RUNNER_TEMP/libpng-src"
+          cmake -S "$RUNNER_TEMP/libpng-src" -B "$RUNNER_TEMP/libpng-build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DPNG_SHARED=OFF -DPNG_TESTS=OFF -DPNG_TOOLS=OFF -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/libpng"
+          cmake --build "$RUNNER_TEMP/libpng-build" --target install
 
       - name: Build with the tests
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DWEBP_BUILD_TESTS=ON
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DWEBP_BUILD_TESTS=ON -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/libpng"
           cmake --build build
 
       - name: Test
