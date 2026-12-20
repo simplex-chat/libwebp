@@ -198,7 +198,7 @@ target_compile_definitions(
 target_link_libraries(
   file_utils PUBLIC imagedec imageenc webp webpdsp absl::check absl::strings)
 
-add_library(test_utils STATIC test_utils.cc test_utils.h)
+add_library(test_utils STATIC test_utils.cc test_utils.h dec_buffer_utils.h)
 target_include_directories(
   test_utils PUBLIC ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/src
                     ${CMAKE_BINARY_DIR} ${CMAKE_BINARY_DIR}/src)
@@ -304,6 +304,7 @@ add_webp_gtest(test_dsp_speed absl::flags absl::time SHARD_COUNT 32)
 add_webp_gtest(test_enc imagedec absl::flags absl::str_format)
 add_webp_gtest(test_enc_all imagedec absl::flags absl::str_format SHARD_COUNT 4)
 add_webp_gtest(test_enc_api imagedec)
+add_webp_gtest(test_example_util exampleutil)
 add_webp_gtest(test_file_utils imagedec absl::str_format)
 add_webp_gtest(test_filters absl::flags absl::time)
 add_webp_gtest(test_huffman)
